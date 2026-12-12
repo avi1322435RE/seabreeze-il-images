@@ -124,8 +124,26 @@ function resetLimits() {
   console.log('Site-wide limit cleared. Per-phone limits expire within an hour.');
 }
 
+/* Finds the leads spreadsheet in this order:
+ *  1. the ID saved in Script Properties (LEADS_SHEET_ID),
+ *  2. the spreadsheet this script is attached to (Extensions ▸ Apps Script),
+ *  3. otherwise it creates "OHAYON BAKU – Leads" in your Drive and remembers it.
+ * So it works whether the script was opened from the sheet or created on script.google.com. */
+function spreadsheet_() {
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty('LEADS_SHEET_ID');
+  if (id) {
+    try { return SpreadsheetApp.openById(id); } catch (e) { console.error('saved sheet ID not usable: ' + e); }
+  }
+  var ss = null;
+  try { ss = SpreadsheetApp.getActiveSpreadsheet(); } catch (e) {}
+  if (!ss) ss = SpreadsheetApp.create('OHAYON BAKU – Leads');
+  props.setProperty('LEADS_SHEET_ID', ss.getId());
+  return ss;
+}
+
 function sheet_() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = spreadsheet_();
   var sh = ss.getSheetByName(CONFIG.SHEET_NAME) || ss.insertSheet(CONFIG.SHEET_NAME);
   if (sh.getLastRow() === 0) { sh.appendRow(HEADERS); sh.setFrozenRows(1); }
   return sh;
@@ -183,8 +201,12 @@ function reply_(ok, error, id) {
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
-/* Run once from the editor ("Run" ▸ testSetup) to create the sheet and approve permissions. */
+/* Run once from the editor ("הפעלה" ▸ testSetup): finds or creates the sheet, approves permissions,
+ * and e-mails you the sheet's link. Check the log (יומן ביצוע) for the same link. */
 function testSetup() {
-  sheet_();
-  MailApp.sendEmail(CONFIG.NOTIFY_EMAIL, 'בדיקת מערכת לידים – OHAYON BAKU', 'אם קיבלת מייל זה, ההתראות עובדות.');
+  var sh = sheet_();
+  var url = sh.getParent().getUrl();
+  console.log('Leads sheet: ' + url);
+  MailApp.sendEmail(CONFIG.NOTIFY_EMAIL, 'בדיקת מערכת לידים – OHAYON BAKU',
+    'ההתראות עובדות.\n\nכל הלידים יישמרו בגיליון הזה (לשונית Leads):\n' + url);
 }

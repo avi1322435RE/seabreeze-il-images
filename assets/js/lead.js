@@ -14,7 +14,7 @@
     if (me && !window.__ohGA) { var ga = document.createElement('script'); ga.src = me.replace(/lead\.js(\?.*)?$/, 'analytics.js'); ga.defer = true; document.head.appendChild(ga); }
   } catch (e) {}
   var LOADED_AT = Date.now();
-  var LEAD_ENDPOINT = 'https://script.google.com/macros/s/AKfycbwiTkbaaGUeSqWxeyoow51eskY1-fPc71PVEAHi6vVdVeSt4f1yNH5Da2sjuNBQ9T9dmA/exec'; // Apps Script web app (docs/lead-backend/). e.g. Google Apps Script web-app URL (see docs/lead-backend/)
+  var LEAD_ENDPOINT = 'https://script.google.com/macros/s/AKfycbyopPU5KoxCrL3kQeDyolo6eXBLFLt2WZJVEct9XvRD1euuEA0hvZR4AgFrfBNs47dIxg/exec'; // Apps Script web app (docs/lead-backend/). e.g. Google Apps Script web-app URL (see docs/lead-backend/)
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && window.LEAD_TEST_ENDPOINT !== undefined) LEAD_ENDPOINT = window.LEAD_TEST_ENDPOINT;
   var TIMEOUT_MS = window.LEAD_TEST_TIMEOUT || 15000;
   var EMAIL = 'ohayon.baku@gmail.com';
