@@ -8,7 +8,7 @@
  */
 (function () {
   'use strict';
-  var GA_ID = '';                    // e.g. 'G-XXXXXXXXXX' – the measurement ID from GA4
+  var GA_ID = 'G-Z8GVW9PN5B';         // GA4 measurement ID (property ohayon-baku.co.il) – the measurement ID from GA4
   var SHOW_BANNER = true;            // consent banner (wording and look pending owner + lawyer approval)
   var KEY = 'ob_consent_v1';
 
