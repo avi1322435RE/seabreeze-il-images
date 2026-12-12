@@ -27,21 +27,23 @@ var HEADERS = ['id', 'received_at', 'name', 'phone', 'project', 'details', 'lang
 function doPost(e) {
   try {
     var data = parse_(e);
-    if (!data) return reply_(false, 'bad_request');
+    if (!data) return reject_('bad_request');
 
     // Bots: the hidden "website" field is filled, or the form was sent too fast.
     // Answer ok:false without detail. Nothing is saved.
-    if (data.website) return reply_(false, 'rejected');
-    if (typeof data.t === 'number' && data.t < CONFIG.MIN_FILL_MS) return reply_(false, 'rejected');
+    if (data.website) return reject_('rejected', 'honeypot');
+    if (typeof data.t === 'number' && data.t < CONFIG.MIN_FILL_MS) return reject_('rejected', 'too_fast ' + data.t + 'ms');
 
-    if (!hostAllowed_(data.url)) return reply_(false, 'rejected');
+    if (!hostAllowed_(data.url)) return reject_('rejected', 'host ' + String(data.url).slice(0, 80));
 
     var name = clean_(data.name, CONFIG.MAX_LEN.name);
     var phone = clean_(data.phone, CONFIG.MAX_LEN.phone);
     var digits = (phone.match(/\d/g) || []).length;
-    if (name.length < 2 || !/^[+\d\s\-().]+$/.test(phone) || digits < 7 || digits > 15) return reply_(false, 'invalid');
+    if (name.length < 2 || !/^[+\d\s\-().]+$/.test(phone) || digits < 7 || digits > 15) return reject_('invalid');
 
-    if (!rateOk_(phone)) return reply_(false, 'rate_limited');
+    // Only leads that were actually saved count toward the limits (see countLead_ below).
+    var phoneKey = phoneKey_(phone);
+    if (!rateOk_(phoneKey)) return reject_('rate_limited');
 
     var details = (Array.isArray(data.extra) ? data.extra : []).slice(0, 6).map(function (x) {
       return (x && x.label ? clean_(x.label, 60) + ': ' : '') + clean_(x && x.value, 200);
@@ -61,12 +63,13 @@ function doPost(e) {
     };
 
     var rowIndex = save_(row);           // throws if the row could not be written
+    countLead_(phoneKey);
     var mailed = notify_(row);
     setCell_(rowIndex, 'email_sent', mailed ? 'yes' : 'FAILED');
 
     return reply_(true, null, row.id);
   } catch (err) {
-    console.error(err);
+    console.error('server_error: ' + (err && err.stack || err));
     return reply_(false, 'server_error');
   }
 }
@@ -94,16 +97,31 @@ function hostAllowed_(url) {
   return !!m && CONFIG.ALLOWED_HOSTS.indexOf(m[1].toLowerCase()) !== -1;
 }
 
-function rateOk_(phone) {
+function phoneKey_(phone) {
+  return 'p_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, phone.replace(/\D/g, '')));
+}
+
+function rateOk_(key) {
   var cache = CacheService.getScriptCache();
-  var key = 'p_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, phone.replace(/\D/g, '')));
-  var n = Number(cache.get(key) || 0);
-  if (n >= CONFIG.MAX_PER_PHONE_PER_HOUR) return false;
-  var total = Number(cache.get('total') || 0);
-  if (total >= CONFIG.MAX_TOTAL_PER_10_MIN) return false;
-  cache.put(key, String(n + 1), 3600);
-  cache.put('total', String(total + 1), 600);
-  return true;
+  return Number(cache.get(key) || 0) < CONFIG.MAX_PER_PHONE_PER_HOUR &&
+         Number(cache.get('total') || 0) < CONFIG.MAX_TOTAL_PER_10_MIN;
+}
+
+function countLead_(key) {
+  var cache = CacheService.getScriptCache();
+  cache.put(key, String(Number(cache.get(key) || 0) + 1), 3600);
+  cache.put('total', String(Number(cache.get('total') || 0) + 1), 600);
+}
+
+function reject_(code, detail) {
+  console.log('rejected: ' + code + (detail ? ' (' + detail + ')' : ''));   // visible in Executions ▸ logs
+  return reply_(false, code);
+}
+
+/* Run from the editor to clear the limits after testing. */
+function resetLimits() {
+  CacheService.getScriptCache().remove('total');
+  console.log('Site-wide limit cleared. Per-phone limits expire within an hour.');
 }
 
 function sheet_() {
