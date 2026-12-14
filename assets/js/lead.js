@@ -8,7 +8,13 @@
  */
 (function () {
   'use strict';
-  var LEAD_ENDPOINT = '';            // e.g. Google Apps Script web-app URL (see docs/lead-backend/)
+  // Load GA4 (assets/js/analytics.js) from the same folder as this file. It does nothing until a GA ID is set there.
+  try {
+    var me = document.currentScript && document.currentScript.src;
+    if (me && !window.__ohGA) { var ga = document.createElement('script'); ga.src = me.replace(/lead\.js(\?.*)?$/, 'analytics.js'); ga.defer = true; document.head.appendChild(ga); }
+  } catch (e) {}
+  var LOADED_AT = Date.now();
+  var LEAD_ENDPOINT = 'https://script.google.com/macros/s/AKfycbyopPU5KoxCrL3kQeDyolo6eXBLFLt2WZJVEct9XvRD1euuEA0hvZR4AgFrfBNs47dIxg/exec'; // Apps Script web app (docs/lead-backend/). e.g. Google Apps Script web-app URL (see docs/lead-backend/)
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && window.LEAD_TEST_ENDPOINT !== undefined) LEAD_ENDPOINT = window.LEAD_TEST_ENDPOINT;
   var TIMEOUT_MS = window.LEAD_TEST_TIMEOUT || 15000;
   var EMAIL = 'ohayon.baku@gmail.com';
@@ -200,7 +206,8 @@
       name: d.name, phone: d.phone,
       project: (d.extra[0] || {}).value || '',
       extra: d.extra, page: document.title, url: location.href, lang: lang,
-      website: hp ? hp.value : ''
+      website: hp ? hp.value : '',
+      t: Date.now() - LOADED_AT
     };
     function done() { clearTimeout(timer); btn.removeAttribute('aria-busy'); btn.disabled = false; btn.textContent = label; }
     function fail(text) {
@@ -215,6 +222,7 @@
     }).then(function (x) {
       if (x.r.ok && x.j && x.j.ok === true) {
         done(); m.textContent = L.ok + (x.j.id ? ' ' + L.okRef + x.j.id : '');
+        try { window.ohTrack && window.ohTrack('generate_lead', { form_language: lang }); } catch (e) {}
         [].slice.call(f.querySelectorAll('input:not([type=hidden])')).forEach(function (i) { i.value = ''; });
       } else { fail(L.fail); }
     }).catch(function () { fail(L.net); });
