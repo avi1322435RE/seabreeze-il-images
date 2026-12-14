@@ -10,7 +10,7 @@
   'use strict';
   var GA_ID = '';                    // GA4 inactive until the cookie banner is approved. ID ready: 'G-Z8GVW9PN5B' – the measurement ID from GA4
   var SHOW_BANNER = true;            // consent banner (wording and look pending owner + lawyer approval)
-  var KEY = 'ob_consent_v1';
+  var KEY = 'ob_consent_v2';          // v2: consents given during the accidental 40-min exposure (14.12.2026) are not reused
 
   window.ohTrack = function () {};   // safe no-op until GA is ready
   if (!GA_ID || window.__ohGA) return;
